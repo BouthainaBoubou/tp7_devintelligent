@@ -30,6 +30,12 @@ jobs:
       #   4. ruff check maintai tests ui
       #   5. générer les données, puis entraîner le modèle
       #   6. lancer les tests
+      - run: pip install -r requirements.txt   # ajout : 3. installer les bibliothèques
+      - run: pip install -e .                  # ajout : 3. installer le package maintai (mode éditable)
+      - run: ruff check maintai tests ui       # ajout : 4. vérifier le style du code
+      - run: python -m maintai.dataset         # ajout : 5. générer les données (data/sensors.csv)
+      - run: python -m maintai.train           # ajout : 5. entraîner le modèle (models/)
+      - run: python -m pytest                  # ajout : 6. lancer les tests
       - uses: actions/upload-artifact@v6       # 7. le modèle produit, téléchargeable depuis la page du run
         with:
           name: maintai-modele
@@ -39,13 +45,18 @@ jobs:
 
   image:
     # TODO sprint 1 : ce job ne doit démarrer que si le job test est vert (needs)
+    needs: test                        # ajout : attendre que le job test soit vert
     runs-on: ubuntu-latest
     # TODO sprint 1 : permissions : lire le code (contents), écrire les paquets (packages)
+    permissions:                       # ajout : droits donnés au jeton GitHub pour ce job
+      contents: read                   # ajout : lire le code du dépôt
+      packages: write                  # ajout : publier l'image sur ghcr.io
     steps:
       - uses: actions/checkout@v5
       - run: docker build -t maintai:ci .
       - name: Publier l'image (tags v* seulement)
         # TODO sprint 1 : seulement pour un tag v* (condition if: sur github.ref)
+        if: startsWith(github.ref, 'refs/tags/v')   # ajout : publier seulement pour un tag v0.5.0, v0.5.1...
         run: |
           IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/maintai:${GITHUB_REF_NAME}
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
